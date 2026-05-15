@@ -56,7 +56,7 @@ export default function Dashboard() {
               </Link>
             </div>
             <Progress value={(usage.used / usage.limit) * 100} className="h-2.5 bg-orange-100 [&>div]:bg-orange-500" />
-            <p className="text-xs text-orange-600 mt-2">Resets at midnight UTC</p>
+            <p className="text-xs text-orange-600 mt-2">Resets at midnight PCT</p>
           </CardContent>
         </Card>
       )}
