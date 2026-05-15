@@ -1,0 +1,157 @@
+import { useGetMyProfile, getGetMyProfileQueryKey, useUpgradeSubscription, useUpdateMyProfile } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Loader2, Crown, CheckCircle2, User, Settings2 } from "lucide-react";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+
+export default function SettingsPage() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  
+  const { data: profile, isLoading } = useGetMyProfile({ query: { queryKey: getGetMyProfileQueryKey() } });
+  const upgradeSub = useUpgradeSubscription();
+  const updateProfile = useUpdateMyProfile();
+  
+  const [displayName, setDisplayName] = useState("");
+  const [isEditingName, setIsEditingName] = useState(false);
+
+  if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
+  if (!profile) return null;
+
+  const handleUpgrade = async () => {
+    try {
+      await upgradeSub.mutateAsync({ data: { plan: "premium" } });
+      queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+      toast({ title: "Upgraded!", description: "Welcome to Premium. Enjoy unlimited questions and voice explanations.", variant: "default" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to upgrade.", variant: "destructive" });
+    }
+  };
+
+  const handleSaveName = async () => {
+    if (!displayName.trim()) return;
+    try {
+      await updateProfile.mutateAsync({ data: { displayName } });
+      queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+      setIsEditingName(false);
+      toast({ title: "Profile updated" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to update profile.", variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8 pb-10">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-gray-900 mb-2">Settings</h1>
+        <p className="text-gray-600">Manage your account and subscription.</p>
+      </div>
+
+      <Card className="rounded-2xl border-gray-100 shadow-sm overflow-hidden">
+        <CardHeader className="bg-gray-50/50 border-b border-gray-100 pb-4">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <User className="w-5 h-5 text-gray-400" /> Profile Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-6 space-y-6">
+          <div className="flex items-center gap-6">
+            <div className="w-20 h-20 bg-primary/10 text-primary rounded-full flex items-center justify-center shrink-0 border-4 border-white shadow-sm overflow-hidden">
+              {profile.avatarUrl ? (
+                 <img src={profile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+              ) : (
+                 <User className="w-8 h-8" />
+              )}
+            </div>
+            <div className="flex-1">
+              <Label className="text-gray-500 mb-1 block">Email</Label>
+              <div className="font-medium text-gray-900 bg-gray-50 px-4 py-2 rounded-xl inline-block">{profile.email}</div>
+            </div>
+          </div>
+          
+          <div className="max-w-md">
+            <Label className="text-gray-500 mb-2 block">Display Name</Label>
+            {isEditingName ? (
+              <div className="flex gap-2">
+                <Input 
+                  value={displayName} 
+                  onChange={(e) => setDisplayName(e.target.value)} 
+                  placeholder={profile.displayName || "Enter your name"}
+                  className="rounded-xl h-11"
+                />
+                <Button onClick={handleSaveName} className="rounded-xl h-11">Save</Button>
+                <Button variant="ghost" onClick={() => setIsEditingName(false)} className="rounded-xl h-11">Cancel</Button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between bg-white border border-gray-200 px-4 py-3 rounded-xl">
+                <span className="font-medium text-gray-900">{profile.displayName || "No display name set"}</span>
+                <Button variant="ghost" size="sm" onClick={() => { setDisplayName(profile.displayName || ""); setIsEditingName(true); }}>Edit</Button>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className={`rounded-2xl border-2 shadow-sm overflow-hidden ${profile.plan === 'premium' ? 'border-primary shadow-primary/10' : 'border-gray-100'}`}>
+        <CardHeader className={`${profile.plan === 'premium' ? 'bg-primary/5' : 'bg-gray-50/50'} border-b border-gray-100 pb-4 flex flex-row items-center justify-between`}>
+          <div>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Crown className={`w-5 h-5 ${profile.plan === 'premium' ? 'text-primary' : 'text-gray-400'}`} /> 
+              Subscription Plan
+            </CardTitle>
+          </div>
+          <div className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${profile.plan === 'premium' ? 'bg-primary text-white shadow-sm' : 'bg-gray-200 text-gray-600'}`}>
+            {profile.plan}
+          </div>
+        </CardHeader>
+        <CardContent className="p-6">
+          <div className="flex flex-col md:flex-row gap-8 items-start">
+            <div className="flex-1 space-y-4">
+              <h3 className="text-xl font-bold text-gray-900">
+                {profile.plan === 'premium' ? 'You are on the Premium Plan' : 'Upgrade to Premium'}
+              </h3>
+              <p className="text-gray-600">
+                {profile.plan === 'premium' 
+                  ? 'Enjoy unlimited questions, voice explanations, and priority AI generation.' 
+                  : 'Get unlimited questions and hear Knowly explain answers out loud.'}
+              </p>
+              
+              <ul className="space-y-3 pt-2">
+                <li className="flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-primary" />
+                  <span className="font-medium text-gray-700">Unlimited daily questions</span>
+                </li>
+                <li className="flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-primary" />
+                  <span className="font-medium text-gray-700">Voice explanations (Premium)</span>
+                </li>
+                <li className="flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-primary" />
+                  <span className="font-medium text-gray-700">Unlimited flashcards & quizzes</span>
+                </li>
+              </ul>
+            </div>
+            
+            {profile.plan !== 'premium' && (
+              <div className="w-full md:w-auto bg-gray-50 p-6 rounded-2xl border border-gray-100 text-center shrink-0">
+                <div className="text-3xl font-extrabold text-gray-900 mb-1">$9.99<span className="text-lg font-normal text-gray-500">/mo</span></div>
+                <p className="text-sm text-gray-500 mb-6">Cancel anytime</p>
+                <Button 
+                  size="lg" 
+                  className="w-full rounded-xl shadow-md"
+                  onClick={handleUpgrade}
+                  disabled={upgradeSub.isPending}
+                >
+                  {upgradeSub.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Upgrade Now"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
