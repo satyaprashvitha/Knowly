@@ -64,7 +64,7 @@ export default function AchievementsPage() {
       </div>
 
       {/* Progress Overview */}
-      <Card className="rounded-3xl border-gray-100 shadow-sm bg-gradient-to-br from-indigo-50 to-purple-50 overflow-hidden relative">
+      <Card className="rounded-3xl border-gray-100 shadow-sm bg-gradient-to-br from-green-50 to-lime-50 overflow-hidden relative">
         <div className="absolute right-0 top-0 w-64 h-64 bg-white/40 rounded-full blur-3xl -mr-20 -mt-20" />
         <CardContent className="p-8 md:p-10 relative">
           <div className="flex flex-col md:flex-row md:items-center gap-8">
