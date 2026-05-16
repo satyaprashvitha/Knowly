@@ -182,17 +182,40 @@ export default function SettingsPage() {
             </div>
             
             {profile.plan !== 'premium' && (
-              <div className="w-full md:w-auto bg-gray-50 p-6 rounded-2xl border border-gray-100 text-center shrink-0 space-y-3 min-w-[200px]">
-                <div className="text-3xl font-extrabold text-gray-900 mb-1">$9.99<span className="text-lg font-normal text-gray-500">/mo</span></div>
-                <p className="text-sm text-gray-500 mb-2">Cancel anytime</p>
-                <Button
-                  size="lg"
-                  className="w-full rounded-xl shadow-md"
-                  onClick={handleUpgrade}
-                  disabled={upgradeSub.isPending || startTrial.isPending}
-                >
-                  {upgradeSub.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : profile.isOnTrial ? "Upgrade & Keep Access" : "Upgrade Now"}
-                </Button>
+              <div className="w-full md:w-auto shrink-0 space-y-3 min-w-[220px]">
+                {/* Monthly */}
+                <div className="bg-gray-50 p-5 rounded-2xl border border-gray-100 text-center space-y-3">
+                  <div>
+                    <div className="text-2xl font-extrabold text-gray-900">$4.99<span className="text-base font-normal text-gray-500">/mo</span></div>
+                    <p className="text-xs text-gray-500 mt-0.5">Cancel anytime</p>
+                  </div>
+                  <Button
+                    size="lg"
+                    className="w-full rounded-xl shadow-md"
+                    onClick={handleUpgrade}
+                    disabled={upgradeSub.isPending || startTrial.isPending}
+                  >
+                    {upgradeSub.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : profile.isOnTrial ? "Upgrade & Keep Access" : "Upgrade Now"}
+                  </Button>
+                </div>
+
+                {/* Yearly */}
+                <div className="bg-primary/5 p-5 rounded-2xl border border-primary/20 text-center space-y-3 relative overflow-hidden">
+                  <div className="absolute top-2 right-2 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full">SAVE 33%</div>
+                  <div>
+                    <div className="text-2xl font-extrabold text-gray-900">$39.99<span className="text-base font-normal text-gray-500">/yr</span></div>
+                    <p className="text-xs text-gray-500 mt-0.5">$3.33/mo · best value</p>
+                  </div>
+                  <Button
+                    size="lg"
+                    className="w-full rounded-xl shadow-md"
+                    onClick={handleUpgrade}
+                    disabled={upgradeSub.isPending || startTrial.isPending}
+                  >
+                    {upgradeSub.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Get Yearly"}
+                  </Button>
+                </div>
+
                 {!profile.isTrialUsed && (
                   <Button
                     size="lg"
