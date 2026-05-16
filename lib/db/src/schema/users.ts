@@ -14,6 +14,7 @@ export const users = pgTable("users", {
   dailyUsageCount: integer("daily_usage_count").notNull().default(0),
   dailyUsageDate: text("daily_usage_date"), // ISO date string YYYY-MM-DD
   trialStartedAt: timestamp("trial_started_at", { withTimezone: true }),
+  stripeCustomerId: text("stripe_customer_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
