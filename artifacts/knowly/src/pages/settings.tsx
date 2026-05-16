@@ -4,60 +4,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Crown, CheckCircle2, User, Sparkles, FlaskConical, CreditCard, ExternalLink } from "lucide-react";
+import { Loader2, Crown, CheckCircle2, User, Sparkles, FlaskConical } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useSearch, useLocation } from "wouter";
-
-interface StripePrice {
-  id: string;
-  unit_amount: number;
-  currency: string;
-  recurring: { interval: string } | null;
-  product_name: string;
-  product_metadata: Record<string, string> | null;
-}
-
-async function fetchStripePrices(): Promise<StripePrice[]> {
-  const res = await fetch("/api/stripe/prices");
-  if (!res.ok) return [];
-  const json = await res.json();
-  return json.data ?? [];
-}
-
-async function createCheckoutSession(priceId: string): Promise<string | null> {
-  const res = await fetch("/api/stripe/checkout", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({ priceId }),
-  });
-  if (!res.ok) return null;
-  const json = await res.json();
-  return json.url ?? null;
-}
-
-async function createPortalSession(): Promise<string | null> {
-  const res = await fetch("/api/stripe/portal", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-  });
-  if (!res.ok) return null;
-  const json = await res.json();
-  return json.url ?? null;
-}
-
-async function syncSubscription(): Promise<string> {
-  const res = await fetch("/api/stripe/sync", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-  });
-  if (!res.ok) return "free";
-  const json = await res.json();
-  return json.plan ?? "free";
-}
+import { getPurchases, isConfigured, PREMIUM_ENTITLEMENT, PackageType, type Package } from "@/lib/revenuecat";
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
@@ -71,64 +22,93 @@ export default function SettingsPage() {
 
   const [displayName, setDisplayName] = useState("");
   const [isEditingName, setIsEditingName] = useState(false);
-  const [prices, setPrices] = useState<StripePrice[]>([]);
-  const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
-  const [portalLoading, setPortalLoading] = useState(false);
+  const [packages, setPackages] = useState<Package[]>([]);
+  const [packagesError, setPackagesError] = useState<string | null>(null);
+  const [purchaseLoading, setPurchaseLoading] = useState<string | null>(null);
   const [showSuccessBanner, setShowSuccessBanner] = useState(false);
   const syncedRef = useRef(false);
 
   useEffect(() => {
-    fetchStripePrices().then(setPrices);
-  }, []);
+    if (!profile?.id || !isConfigured()) {
+      if (!isConfigured()) {
+        setPackagesError("Billing is not yet configured.");
+      }
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const purchases = getPurchases(profile.id);
+        const offerings = await purchases.getOfferings();
+        const current = offerings.current;
+        if (!cancelled) {
+          setPackages(current?.availablePackages ?? []);
+          if (!current?.availablePackages.length) {
+            setPackagesError("No subscription plans are available right now.");
+          }
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setPackagesError(err?.message ?? "Failed to load plans.");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
 
   useEffect(() => {
     const params = new URLSearchParams(search);
-    if (params.get("checkout_success") === "1" && !syncedRef.current) {
+    if (params.get("purchase_success") === "1" && !syncedRef.current && profile?.id) {
       syncedRef.current = true;
       setShowSuccessBanner(true);
-      syncSubscription().then(() => {
-        queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-      });
+      (async () => {
+        try {
+          const purchases = getPurchases(profile.id);
+          await purchases.getCustomerInfo();
+        } catch {
+          // non-fatal; profile invalidation below will pick up the server state once webhook lands
+        } finally {
+          queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+        }
+      })();
       setLocation("/settings", { replace: true });
     }
-  }, [search, queryClient, setLocation]);
+  }, [search, queryClient, setLocation, profile?.id]);
 
   if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
   if (!profile) return null;
 
-  const monthlyPrice = prices.find(p => p.recurring?.interval === "month");
-  const yearlyPrice = prices.find(p => p.recurring?.interval === "year");
-  const lifetimePrice = prices.find(p => !p.recurring);
+  const monthlyPkg = packages.find(p => p.packageType === PackageType.Monthly);
+  const yearlyPkg = packages.find(p => p.packageType === PackageType.Annual);
+  const lifetimePkg = packages.find(p => p.packageType === PackageType.Lifetime);
 
-  const handleCheckout = async (priceId: string) => {
-    setCheckoutLoading(priceId);
-    try {
-      const url = await createCheckoutSession(priceId);
-      if (url) {
-        window.location.href = url;
-      } else {
-        toast({ title: "Error", description: "Could not start checkout. Please try again.", variant: "destructive" });
-      }
-    } catch {
-      toast({ title: "Error", description: "Could not start checkout. Please try again.", variant: "destructive" });
-    } finally {
-      setCheckoutLoading(null);
-    }
-  };
+  const priceLabel = (pkg: Package | undefined): string =>
+    pkg?.rcBillingProduct?.currentPrice?.formattedPrice ?? "";
 
-  const handlePortal = async () => {
-    setPortalLoading(true);
+  const handlePurchase = async (pkg: Package) => {
+    if (!profile?.id) return;
+    setPurchaseLoading(pkg.identifier);
     try {
-      const url = await createPortalSession();
-      if (url) {
-        window.open(url, "_blank");
-      } else {
-        toast({ title: "Error", description: "Could not open billing portal.", variant: "destructive" });
+      const purchases = getPurchases(profile.id);
+      await purchases.purchase({
+        rcPackage: pkg,
+        customerEmail: profile.email ?? undefined,
+      });
+      const info = await purchases.getCustomerInfo();
+      const isPremium = Boolean(info?.entitlements?.active?.[PREMIUM_ENTITLEMENT]);
+      if (isPremium) {
+        setShowSuccessBanner(true);
+        queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
       }
-    } catch {
-      toast({ title: "Error", description: "Could not open billing portal.", variant: "destructive" });
+    } catch (err: any) {
+      const message: string = err?.message ?? "";
+      if (!message.toLowerCase().includes("cancel")) {
+        toast({ title: "Purchase failed", description: message || "Please try again.", variant: "destructive" });
+      }
     } finally {
-      setPortalLoading(false);
+      setPurchaseLoading(null);
     }
   };
 
@@ -272,18 +252,9 @@ export default function SettingsPage() {
                 <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-primary" /><span className="font-medium text-gray-700">Voice explanations</span></li>
                 <li className="flex items-center gap-3"><CheckCircle2 className="w-5 h-5 text-primary" /><span className="font-medium text-gray-700">Unlimited flashcards & quizzes</span></li>
               </ul>
-              <Button
-                variant="outline"
-                className="rounded-xl border-primary/30 text-primary hover:bg-primary/5"
-                onClick={handlePortal}
-                disabled={portalLoading}
-              >
-                {portalLoading
-                  ? <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  : <CreditCard className="w-4 h-4 mr-2" />}
-                Manage Billing
-                <ExternalLink className="w-3 h-3 ml-2 opacity-50" />
-              </Button>
+              <p className="text-sm text-gray-500">
+                To cancel or change your plan, contact support and we'll handle it through your RevenueCat account.
+              </p>
             </div>
           ) : (
             <div className="flex flex-col md:flex-row gap-8 items-start">
@@ -304,57 +275,62 @@ export default function SettingsPage() {
               </div>
 
               <div className="w-full md:w-auto shrink-0 space-y-3 min-w-[220px]">
-                {/* Monthly */}
-                <div className="bg-gray-50 p-5 rounded-2xl border border-gray-100 text-center space-y-3">
-                  <div>
-                    <div className="text-2xl font-extrabold text-gray-900">
-                      {monthlyPrice ? `$${(monthlyPrice.unit_amount / 100).toFixed(2)}` : "$4.99"}
-                      <span className="text-base font-normal text-gray-500">/mo</span>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-0.5">Cancel anytime</p>
+                {packagesError && !packages.length && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm p-3 rounded-xl">
+                    {packagesError}
                   </div>
-                  <Button
-                    size="lg"
-                    className="w-full rounded-xl shadow-md"
-                    onClick={() => monthlyPrice && handleCheckout(monthlyPrice.id)}
-                    disabled={!!checkoutLoading || !monthlyPrice}
-                  >
-                    {checkoutLoading === monthlyPrice?.id
-                      ? <Loader2 className="w-5 h-5 animate-spin" />
-                      : profile.isOnTrial ? "Upgrade & Keep Access" : "Upgrade Now"}
-                  </Button>
-                </div>
+                )}
 
-                {/* Yearly */}
-                <div className="bg-primary/5 p-5 rounded-2xl border border-primary/20 text-center space-y-3 relative overflow-hidden">
-                  <div className="absolute top-2 right-2 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full">SAVE 33%</div>
-                  <div>
-                    <div className="text-2xl font-extrabold text-gray-900">
-                      {yearlyPrice ? `$${(yearlyPrice.unit_amount / 100).toFixed(2)}` : "$39.99"}
-                      <span className="text-base font-normal text-gray-500">/yr</span>
+                {monthlyPkg && (
+                  <div className="bg-gray-50 p-5 rounded-2xl border border-gray-100 text-center space-y-3">
+                    <div>
+                      <div className="text-2xl font-extrabold text-gray-900">
+                        {priceLabel(monthlyPkg)}
+                        <span className="text-base font-normal text-gray-500">/mo</span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-0.5">Cancel anytime</p>
                     </div>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      {yearlyPrice ? `$${((yearlyPrice.unit_amount / 100) / 12).toFixed(2)}/mo · best value` : "$3.33/mo · best value"}
-                    </p>
+                    <Button
+                      size="lg"
+                      className="w-full rounded-xl shadow-md"
+                      onClick={() => handlePurchase(monthlyPkg)}
+                      disabled={!!purchaseLoading}
+                    >
+                      {purchaseLoading === monthlyPkg.identifier
+                        ? <Loader2 className="w-5 h-5 animate-spin" />
+                        : profile.isOnTrial ? "Upgrade & Keep Access" : "Upgrade Now"}
+                    </Button>
                   </div>
-                  <Button
-                    size="lg"
-                    className="w-full rounded-xl shadow-md"
-                    onClick={() => yearlyPrice && handleCheckout(yearlyPrice.id)}
-                    disabled={!!checkoutLoading || !yearlyPrice}
-                  >
-                    {checkoutLoading === yearlyPrice?.id
-                      ? <Loader2 className="w-5 h-5 animate-spin" />
-                      : "Get Yearly"}
-                  </Button>
-                </div>
+                )}
 
-                {/* Lifetime */}
-                {lifetimePrice && (
+                {yearlyPkg && (
+                  <div className="bg-primary/5 p-5 rounded-2xl border border-primary/20 text-center space-y-3 relative overflow-hidden">
+                    <div className="absolute top-2 right-2 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full">BEST VALUE</div>
+                    <div>
+                      <div className="text-2xl font-extrabold text-gray-900">
+                        {priceLabel(yearlyPkg)}
+                        <span className="text-base font-normal text-gray-500">/yr</span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-0.5">Save vs. monthly</p>
+                    </div>
+                    <Button
+                      size="lg"
+                      className="w-full rounded-xl shadow-md"
+                      onClick={() => handlePurchase(yearlyPkg)}
+                      disabled={!!purchaseLoading}
+                    >
+                      {purchaseLoading === yearlyPkg.identifier
+                        ? <Loader2 className="w-5 h-5 animate-spin" />
+                        : "Get Yearly"}
+                    </Button>
+                  </div>
+                )}
+
+                {lifetimePkg && (
                   <div className="bg-gray-50 p-4 rounded-2xl border border-gray-200 text-center space-y-2">
                     <div>
                       <div className="text-lg font-extrabold text-gray-900">
-                        ${(lifetimePrice.unit_amount / 100).toFixed(2)}
+                        {priceLabel(lifetimePkg)}
                         <span className="text-sm font-normal text-gray-500 ml-1">one-time</span>
                       </div>
                       <p className="text-xs text-gray-500">Lifetime access · pay once</p>
@@ -362,10 +338,10 @@ export default function SettingsPage() {
                     <Button
                       variant="outline"
                       className="w-full rounded-xl"
-                      onClick={() => handleCheckout(lifetimePrice.id)}
-                      disabled={!!checkoutLoading}
+                      onClick={() => handlePurchase(lifetimePkg)}
+                      disabled={!!purchaseLoading}
                     >
-                      {checkoutLoading === lifetimePrice.id
+                      {purchaseLoading === lifetimePkg.identifier
                         ? <Loader2 className="w-4 h-4 animate-spin" />
                         : "Get Lifetime Access"}
                     </Button>
@@ -378,7 +354,7 @@ export default function SettingsPage() {
                     variant="outline"
                     className="w-full rounded-xl border-primary/30 text-primary hover:bg-primary/5"
                     onClick={handleStartTrial}
-                    disabled={startTrial.isPending || !!checkoutLoading}
+                    disabled={startTrial.isPending || !!purchaseLoading}
                   >
                     {startTrial.isPending
                       ? <Loader2 className="w-5 h-5 animate-spin" />

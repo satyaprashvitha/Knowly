@@ -6,13 +6,10 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "seed-achievements": "tsx ./src/seedAchievements.ts",
-    "seed-products": "tsx ./src/seedProducts.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@workspace/db": "workspace:*",
-    "stripe": "^22.1.1",
-    "stripe-replit-sync": "^1.0.0"
+    "@workspace/db": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

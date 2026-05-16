@@ -1,6 +1,8 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
+import path from "node:path";
+import { existsSync } from "node:fs";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
@@ -10,7 +12,6 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
-import { WebhookHandlers } from "./lib/webhookHandlers";
 
 const app: Express = express();
 
@@ -34,27 +35,6 @@ app.use(
   }),
 );
 
-// Stripe webhook MUST be registered before express.json() so the body arrives as a raw Buffer
-app.post(
-  "/api/stripe/webhook",
-  express.raw({ type: "application/json" }),
-  async (req, res) => {
-    const signature = req.headers["stripe-signature"];
-    if (!signature) {
-      res.status(400).json({ error: "Missing stripe-signature header" });
-      return;
-    }
-    const sig = Array.isArray(signature) ? signature[0] : signature;
-    try {
-      await WebhookHandlers.processWebhook(req.body as Buffer, sig);
-      res.status(200).json({ received: true });
-    } catch (err: any) {
-      logger.error({ err }, "Stripe webhook error");
-      res.status(400).json({ error: "Webhook processing error" });
-    }
-  }
-);
-
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
 app.use(cors({ credentials: true, origin: true }));
@@ -71,5 +51,33 @@ app.use(
 );
 
 app.use("/api", router);
+
+const staticDir = process.env.STATIC_DIR
+  ? path.resolve(process.env.STATIC_DIR)
+  : path.resolve(process.cwd(), "public");
+
+if (existsSync(staticDir)) {
+  logger.info({ staticDir }, "Serving static frontend");
+  app.use(
+    express.static(staticDir, {
+      index: false,
+      maxAge: "1y",
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith("index.html") || filePath.endsWith("sw.js") || filePath.endsWith("manifest.webmanifest")) {
+          res.setHeader("Cache-Control", "no-cache");
+        }
+      },
+    }),
+  );
+
+  app.get(/^\/(?!api\/).*/, (_req, res, next) => {
+    const indexFile = path.join(staticDir, "index.html");
+    if (!existsSync(indexFile)) return next();
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile(indexFile);
+  });
+} else {
+  logger.warn({ staticDir }, "Static directory not found — serving API only");
+}
 
 export default app;
