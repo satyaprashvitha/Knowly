@@ -1030,6 +1030,11 @@ components:
           type: integer
         dailyLimit:
           type: integer
+        isOnTrial:
+          type: boolean
+        trialEndsAt:
+          type: ["string", "null"]
+          format: date-time
         createdAt:
           type: string
           format: date-time
@@ -1040,6 +1045,7 @@ components:
         - streak
         - totalSessions
         - dailyLimit
+        - isOnTrial
         - createdAt
 
     UserProfileUpdate:
@@ -1109,11 +1115,17 @@ components:
           format: date-time
         isPremium:
           type: boolean
+        isOnTrial:
+          type: boolean
+        trialEndsAt:
+          type: ["string", "null"]
+          format: date-time
       required:
         - used
         - limit
         - resetsAt
         - isPremium
+        - isOnTrial
 
     SubscriptionUpgradeInput:
       type: object

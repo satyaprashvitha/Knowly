@@ -11,4 +11,7 @@ export interface DailyUsage {
   limit: number;
   resetsAt: Date;
   isPremium: boolean;
+  isOnTrial: boolean;
+  /** @nullable */
+  trialEndsAt?: Date | null;
 }

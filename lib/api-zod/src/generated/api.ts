@@ -301,6 +301,8 @@ export const GetMyProfileResponse = zod.object({
   "streak": zod.number(),
   "totalSessions": zod.number(),
   "dailyLimit": zod.number(),
+  "isOnTrial": zod.boolean(),
+  "trialEndsAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -321,6 +323,8 @@ export const UpdateMyProfileResponse = zod.object({
   "streak": zod.number(),
   "totalSessions": zod.number(),
   "dailyLimit": zod.number(),
+  "isOnTrial": zod.boolean(),
+  "trialEndsAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -365,6 +369,8 @@ export const UpgradeSubscriptionResponse = zod.object({
   "streak": zod.number(),
   "totalSessions": zod.number(),
   "dailyLimit": zod.number(),
+  "isOnTrial": zod.boolean(),
+  "trialEndsAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -376,7 +382,9 @@ export const GetDailyUsageResponse = zod.object({
   "used": zod.number(),
   "limit": zod.number(),
   "resetsAt": zod.coerce.date(),
-  "isPremium": zod.boolean()
+  "isPremium": zod.boolean(),
+  "isOnTrial": zod.boolean(),
+  "trialEndsAt": zod.coerce.date().nullish()
 })
 
 

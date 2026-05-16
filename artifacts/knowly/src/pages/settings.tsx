@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Crown, CheckCircle2, User, Settings2 } from "lucide-react";
+import { Loader2, Crown, CheckCircle2, User, Settings2, Sparkles, Clock } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -95,28 +95,63 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* Trial notice banner */}
+      {profile.isOnTrial && profile.trialEndsAt && (() => {
+        const ms = new Date(profile.trialEndsAt).getTime() - Date.now();
+        const daysLeft = Math.max(0, Math.ceil(ms / 86400000));
+        return (
+          <Card className="rounded-2xl border-primary/20 bg-primary/5 shadow-none">
+            <CardContent className="p-5 flex items-start gap-4">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-1">Your 7-day free trial is active</h3>
+                <p className="text-sm text-gray-600">
+                  You have full premium access for <span className="font-bold text-primary">{daysLeft} more day{daysLeft !== 1 ? "s" : ""}</span>.
+                  Trial ends on {new Date(profile.trialEndsAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}.
+                  Upgrade before it expires to keep unlimited access.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
+
       <Card className={`rounded-2xl border-2 shadow-sm overflow-hidden ${profile.plan === 'premium' ? 'border-primary shadow-primary/10' : 'border-gray-100'}`}>
-        <CardHeader className={`${profile.plan === 'premium' ? 'bg-primary/5' : 'bg-gray-50/50'} border-b border-gray-100 pb-4 flex flex-row items-center justify-between`}>
+        <CardHeader className={`${profile.plan === 'premium' ? 'bg-primary/5' : profile.isOnTrial ? 'bg-primary/5' : 'bg-gray-50/50'} border-b border-gray-100 pb-4 flex flex-row items-center justify-between`}>
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Crown className={`w-5 h-5 ${profile.plan === 'premium' ? 'text-primary' : 'text-gray-400'}`} /> 
+              <Crown className={`w-5 h-5 ${profile.plan === 'premium' || profile.isOnTrial ? 'text-primary' : 'text-gray-400'}`} /> 
               Subscription Plan
             </CardTitle>
           </div>
-          <div className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${profile.plan === 'premium' ? 'bg-primary text-white shadow-sm' : 'bg-gray-200 text-gray-600'}`}>
-            {profile.plan}
+          <div className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+            profile.plan === 'premium'
+              ? 'bg-primary text-white shadow-sm'
+              : profile.isOnTrial
+                ? 'bg-primary/15 text-primary'
+                : 'bg-gray-200 text-gray-600'
+          }`}>
+            {profile.plan === 'premium' ? 'Premium' : profile.isOnTrial ? 'Free Trial' : 'Free'}
           </div>
         </CardHeader>
         <CardContent className="p-6">
           <div className="flex flex-col md:flex-row gap-8 items-start">
             <div className="flex-1 space-y-4">
               <h3 className="text-xl font-bold text-gray-900">
-                {profile.plan === 'premium' ? 'You are on the Premium Plan' : 'Upgrade to Premium'}
+                {profile.plan === 'premium'
+                  ? 'You are on the Premium Plan'
+                  : profile.isOnTrial
+                    ? 'Enjoying your free trial'
+                    : 'Upgrade to Premium'}
               </h3>
               <p className="text-gray-600">
-                {profile.plan === 'premium' 
-                  ? 'Enjoy unlimited questions, voice explanations, and priority AI generation.' 
-                  : 'Get unlimited questions and hear Knowly explain answers out loud.'}
+                {profile.plan === 'premium'
+                  ? 'Enjoy unlimited questions, voice explanations, and priority AI generation.'
+                  : profile.isOnTrial
+                    ? 'You currently have full premium access. Upgrade to keep it after your trial ends.'
+                    : 'Get unlimited questions and hear Knowly explain answers out loud.'}
               </p>
               
               <ul className="space-y-3 pt-2">
@@ -126,7 +161,7 @@ export default function SettingsPage() {
                 </li>
                 <li className="flex items-center gap-3">
                   <CheckCircle2 className="w-5 h-5 text-primary" />
-                  <span className="font-medium text-gray-700">Voice explanations (Premium)</span>
+                  <span className="font-medium text-gray-700">Voice explanations</span>
                 </li>
                 <li className="flex items-center gap-3">
                   <CheckCircle2 className="w-5 h-5 text-primary" />
@@ -145,7 +180,7 @@ export default function SettingsPage() {
                   onClick={handleUpgrade}
                   disabled={upgradeSub.isPending}
                 >
-                  {upgradeSub.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Upgrade Now"}
+                  {upgradeSub.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : profile.isOnTrial ? "Upgrade & Keep Access" : "Upgrade Now"}
                 </Button>
               </div>
             )}

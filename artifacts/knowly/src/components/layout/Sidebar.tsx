@@ -1,10 +1,15 @@
 import { Link, useLocation } from "wouter";
 import { useUser, useClerk } from "@clerk/react";
-import { LayoutDashboard, MessageSquarePlus, Library, BrainCircuit, Trophy, Settings, LogOut, Menu, Flame } from "lucide-react";
+import { LayoutDashboard, MessageSquarePlus, Library, BrainCircuit, Trophy, Settings, LogOut, Menu, Flame, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useState } from "react";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
+
+function trialDaysLeft(trialEndsAt: string): number {
+  const ms = new Date(trialEndsAt).getTime() - Date.now();
+  return Math.max(0, Math.ceil(ms / 86400000));
+}
 
 export function Sidebar() {
   const [location] = useLocation();
@@ -56,7 +61,13 @@ export function Sidebar() {
           <img src={user?.imageUrl} alt={user?.fullName || "User"} className="w-10 h-10 rounded-full bg-white shadow-sm" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold truncate text-gray-900">{user?.fullName || "Student"}</p>
-            <p className="text-xs text-gray-500 truncate">{profile?.plan === 'premium' ? 'Premium' : 'Free Plan'}</p>
+            <p className="text-xs text-gray-500 truncate">
+              {profile?.plan === 'premium'
+                ? 'Premium'
+                : profile?.isOnTrial
+                  ? `Free Trial · ${trialDaysLeft(profile.trialEndsAt!)}d left`
+                  : 'Free Plan'}
+            </p>
           </div>
         </div>
         <Button variant="ghost" className="w-full justify-start text-gray-600 hover:text-gray-900 hover:bg-gray-100" onClick={() => signOut({ redirectUrl: import.meta.env.BASE_URL || "/" })} data-testid="button-logout">

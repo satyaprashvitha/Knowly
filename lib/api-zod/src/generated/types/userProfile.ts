@@ -18,5 +18,8 @@ export interface UserProfile {
   streak: number;
   totalSessions: number;
   dailyLimit: number;
+  isOnTrial: boolean;
+  /** @nullable */
+  trialEndsAt?: Date | null;
   createdAt: Date;
 }

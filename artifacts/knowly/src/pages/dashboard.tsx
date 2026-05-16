@@ -37,8 +37,36 @@ export default function Dashboard() {
         </Link>
       </header>
 
-      {/* Usage Bar (Free tier) */}
-      {usage && !usage.isPremium && (
+      {/* Trial banner */}
+      {usage?.isOnTrial && usage.trialEndsAt && (() => {
+        const ms = new Date(usage.trialEndsAt).getTime() - Date.now();
+        const daysLeft = Math.max(0, Math.ceil(ms / 86400000));
+        return (
+          <Card className="border-primary/20 bg-primary/5 shadow-none">
+            <CardContent className="p-5 flex flex-col md:flex-row justify-between md:items-center gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                  <Flame className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">7-Day Free Trial Active</h3>
+                  <p className="text-sm text-gray-600">
+                    You have unlimited access for {daysLeft} more day{daysLeft !== 1 ? "s" : ""}. Trial ends {new Date(usage.trialEndsAt).toLocaleDateString()}.
+                  </p>
+                </div>
+              </div>
+              <Link href="/settings">
+                <Button variant="outline" className="border-primary/30 text-primary hover:bg-primary/5 rounded-xl shrink-0">
+                  View Plans
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        );
+      })()}
+
+      {/* Usage Bar (Free tier only, not on trial) */}
+      {usage && !usage.isPremium && !usage.isOnTrial && (
         <Card className="border-orange-100 bg-orange-50/50 shadow-none">
           <CardContent className="p-6">
             <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-3">

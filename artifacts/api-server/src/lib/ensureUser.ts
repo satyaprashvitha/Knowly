@@ -23,10 +23,24 @@ export function getTodayString(): string {
 
 export const FREE_DAILY_LIMIT = 5;
 export const PREMIUM_DAILY_LIMIT = 999;
+export const TRIAL_DAYS = 7;
+
+export function isOnTrial(user: User): boolean {
+  if (user.plan === "premium") return false;
+  const trialEnd = new Date(user.createdAt);
+  trialEnd.setDate(trialEnd.getDate() + TRIAL_DAYS);
+  return new Date() < trialEnd;
+}
+
+export function trialEndsAt(user: User): Date {
+  const end = new Date(user.createdAt);
+  end.setDate(end.getDate() + TRIAL_DAYS);
+  return end;
+}
 
 export async function checkAndIncrementUsage(user: User): Promise<{ allowed: boolean; used: number; limit: number }> {
   const today = getTodayString();
-  const limit = user.plan === "premium" ? PREMIUM_DAILY_LIMIT : FREE_DAILY_LIMIT;
+  const limit = (user.plan === "premium" || isOnTrial(user)) ? PREMIUM_DAILY_LIMIT : FREE_DAILY_LIMIT;
 
   let used = user.dailyUsageDate === today ? user.dailyUsageCount : 0;
   if (used >= limit) return { allowed: false, used, limit };

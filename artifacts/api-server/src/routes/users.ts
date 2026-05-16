@@ -4,7 +4,7 @@ import {
   db, users, studySessions, flashcardDecks, flashcards, quizzes, quizAttempts, achievementDefinitions, userAchievements,
 } from "@workspace/db";
 import { requireAuth } from "../lib/requireAuth";
-import { ensureUser, getTodayString, FREE_DAILY_LIMIT, PREMIUM_DAILY_LIMIT } from "../lib/ensureUser";
+import { ensureUser, getTodayString, FREE_DAILY_LIMIT, PREMIUM_DAILY_LIMIT, isOnTrial, trialEndsAt } from "../lib/ensureUser";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -15,6 +15,7 @@ router.get("/users/me", requireAuth, async (req, res): Promise<void> => {
   const totalSessions = await db.select({ count: count() }).from(studySessions).where(eq(studySessions.userId, userId));
   const limit = user.plan === "premium" ? PREMIUM_DAILY_LIMIT : FREE_DAILY_LIMIT;
 
+  const onTrial = isOnTrial(user);
   res.json({
     id: user.id,
     email: user.email,
@@ -24,6 +25,8 @@ router.get("/users/me", requireAuth, async (req, res): Promise<void> => {
     streak: user.streak,
     totalSessions: Number(totalSessions[0]?.count ?? 0),
     dailyLimit: limit,
+    isOnTrial: onTrial,
+    trialEndsAt: onTrial ? trialEndsAt(user).toISOString() : null,
     createdAt: user.createdAt,
   });
 });
@@ -35,6 +38,7 @@ router.patch("/users/me", requireAuth, async (req, res): Promise<void> => {
   const [updated] = await db.update(users).set({ displayName, updatedAt: new Date() }).where(eq(users.id, userId)).returning();
   const totalSessions = await db.select({ count: count() }).from(studySessions).where(eq(studySessions.userId, userId));
   const limit = updated.plan === "premium" ? PREMIUM_DAILY_LIMIT : FREE_DAILY_LIMIT;
+  const onTrial = isOnTrial(updated);
 
   res.json({
     id: updated.id,
@@ -45,6 +49,8 @@ router.patch("/users/me", requireAuth, async (req, res): Promise<void> => {
     streak: updated.streak,
     totalSessions: Number(totalSessions[0]?.count ?? 0),
     dailyLimit: limit,
+    isOnTrial: onTrial,
+    trialEndsAt: onTrial ? trialEndsAt(updated).toISOString() : null,
     createdAt: updated.createdAt,
   });
 });
@@ -64,6 +70,8 @@ router.post("/users/me/subscription", requireAuth, async (req, res): Promise<voi
     streak: updated.streak,
     totalSessions: Number(totalSessions[0]?.count ?? 0),
     dailyLimit: PREMIUM_DAILY_LIMIT,
+    isOnTrial: false,
+    trialEndsAt: null,
     createdAt: updated.createdAt,
   });
 });
@@ -78,7 +86,15 @@ router.get("/users/me/daily-usage", requireAuth, async (req, res): Promise<void>
   tomorrow.setDate(tomorrow.getDate() + 1);
   tomorrow.setHours(0, 0, 0, 0);
 
-  res.json({ used, limit, resetsAt: tomorrow.toISOString(), isPremium: user.plan === "premium" });
+  const onTrial = isOnTrial(user);
+  res.json({
+    used,
+    limit,
+    resetsAt: tomorrow.toISOString(),
+    isPremium: user.plan === "premium",
+    isOnTrial: onTrial,
+    trialEndsAt: onTrial ? trialEndsAt(user).toISOString() : null,
+  });
 });
 
 router.get("/users/me/stats", requireAuth, async (req, res): Promise<void> => {

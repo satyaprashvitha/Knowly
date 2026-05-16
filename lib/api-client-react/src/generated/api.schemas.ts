@@ -214,6 +214,9 @@ export interface UserProfile {
   streak: number;
   totalSessions: number;
   dailyLimit: number;
+  isOnTrial: boolean;
+  /** @nullable */
+  trialEndsAt?: string | null;
   createdAt: string;
 }
 
@@ -245,6 +248,9 @@ export interface DailyUsage {
   limit: number;
   resetsAt: string;
   isPremium: boolean;
+  isOnTrial: boolean;
+  /** @nullable */
+  trialEndsAt?: string | null;
 }
 
 export type SubscriptionUpgradeInputPlan = typeof SubscriptionUpgradeInputPlan[keyof typeof SubscriptionUpgradeInputPlan];
