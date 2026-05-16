@@ -302,6 +302,7 @@ export const GetMyProfileResponse = zod.object({
   "totalSessions": zod.number(),
   "dailyLimit": zod.number(),
   "isOnTrial": zod.boolean(),
+  "isTrialUsed": zod.boolean(),
   "trialEndsAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date()
 })
@@ -324,6 +325,7 @@ export const UpdateMyProfileResponse = zod.object({
   "totalSessions": zod.number(),
   "dailyLimit": zod.number(),
   "isOnTrial": zod.boolean(),
+  "isTrialUsed": zod.boolean(),
   "trialEndsAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date()
 })
@@ -370,6 +372,26 @@ export const UpgradeSubscriptionResponse = zod.object({
   "totalSessions": zod.number(),
   "dailyLimit": zod.number(),
   "isOnTrial": zod.boolean(),
+  "isTrialUsed": zod.boolean(),
+  "trialEndsAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Activate the 7-day free trial (one-time, opt-in)
+ */
+export const StartTrialResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.string(),
+  "displayName": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "plan": zod.enum(['free', 'premium']),
+  "streak": zod.number(),
+  "totalSessions": zod.number(),
+  "dailyLimit": zod.number(),
+  "isOnTrial": zod.boolean(),
+  "isTrialUsed": zod.boolean(),
   "trialEndsAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date()
 })

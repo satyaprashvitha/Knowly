@@ -215,6 +215,7 @@ export interface UserProfile {
   totalSessions: number;
   dailyLimit: number;
   isOnTrial: boolean;
+  isTrialUsed: boolean;
   /** @nullable */
   trialEndsAt?: string | null;
   createdAt: string;

@@ -1632,6 +1632,76 @@ export const useUpgradeSubscription = <TError = ErrorType<unknown>,
       return useMutation(getUpgradeSubscriptionMutationOptions(options));
     }
 
+export const getStartTrialUrl = () => {
+
+
+
+
+  return `/api/users/me/trial`
+}
+
+/**
+ * @summary Activate the 7-day free trial (one-time, opt-in)
+ */
+export const startTrial = async ( options?: RequestInit): Promise<UserProfile> => {
+
+  return customFetch<UserProfile>(getStartTrialUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getStartTrialMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startTrial>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startTrial>>, TError,void, TContext> => {
+
+const mutationKey = ['startTrial'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startTrial>>, void> = () => {
+
+
+          return  startTrial(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartTrialMutationResult = NonNullable<Awaited<ReturnType<typeof startTrial>>>
+
+    export type StartTrialMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Activate the 7-day free trial (one-time, opt-in)
+ */
+export const useStartTrial = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startTrial>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof startTrial>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getStartTrialMutationOptions(options));
+    }
+
 export const getGetDailyUsageUrl = () => {
 
 

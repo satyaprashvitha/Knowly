@@ -25,15 +25,20 @@ export const FREE_DAILY_LIMIT = 5;
 export const PREMIUM_DAILY_LIMIT = 999;
 export const TRIAL_DAYS = 7;
 
+export function hasUsedTrial(user: User): boolean {
+  return user.trialStartedAt !== null;
+}
+
 export function isOnTrial(user: User): boolean {
-  if (user.plan === "premium") return false;
-  const trialEnd = new Date(user.createdAt);
+  if (user.plan === "premium" || !user.trialStartedAt) return false;
+  const trialEnd = new Date(user.trialStartedAt);
   trialEnd.setDate(trialEnd.getDate() + TRIAL_DAYS);
   return new Date() < trialEnd;
 }
 
 export function trialEndsAt(user: User): Date {
-  const end = new Date(user.createdAt);
+  const start = user.trialStartedAt ?? new Date();
+  const end = new Date(start);
   end.setDate(end.getDate() + TRIAL_DAYS);
   return end;
 }

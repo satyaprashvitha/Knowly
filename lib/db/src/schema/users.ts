@@ -13,6 +13,7 @@ export const users = pgTable("users", {
   lastStudyDate: text("last_study_date"), // ISO date string YYYY-MM-DD
   dailyUsageCount: integer("daily_usage_count").notNull().default(0),
   dailyUsageDate: text("daily_usage_date"), // ISO date string YYYY-MM-DD
+  trialStartedAt: timestamp("trial_started_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

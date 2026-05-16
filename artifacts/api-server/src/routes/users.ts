@@ -4,7 +4,7 @@ import {
   db, users, studySessions, flashcardDecks, flashcards, quizzes, quizAttempts, achievementDefinitions, userAchievements,
 } from "@workspace/db";
 import { requireAuth } from "../lib/requireAuth";
-import { ensureUser, getTodayString, FREE_DAILY_LIMIT, PREMIUM_DAILY_LIMIT, isOnTrial, trialEndsAt } from "../lib/ensureUser";
+import { ensureUser, getTodayString, FREE_DAILY_LIMIT, PREMIUM_DAILY_LIMIT, isOnTrial, trialEndsAt, hasUsedTrial } from "../lib/ensureUser";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -26,6 +26,7 @@ router.get("/users/me", requireAuth, async (req, res): Promise<void> => {
     totalSessions: Number(totalSessions[0]?.count ?? 0),
     dailyLimit: limit,
     isOnTrial: onTrial,
+    isTrialUsed: hasUsedTrial(user),
     trialEndsAt: onTrial ? trialEndsAt(user).toISOString() : null,
     createdAt: user.createdAt,
   });
@@ -50,6 +51,7 @@ router.patch("/users/me", requireAuth, async (req, res): Promise<void> => {
     totalSessions: Number(totalSessions[0]?.count ?? 0),
     dailyLimit: limit,
     isOnTrial: onTrial,
+    isTrialUsed: hasUsedTrial(updated),
     trialEndsAt: onTrial ? trialEndsAt(updated).toISOString() : null,
     createdAt: updated.createdAt,
   });
@@ -71,7 +73,38 @@ router.post("/users/me/subscription", requireAuth, async (req, res): Promise<voi
     totalSessions: Number(totalSessions[0]?.count ?? 0),
     dailyLimit: PREMIUM_DAILY_LIMIT,
     isOnTrial: false,
+    isTrialUsed: hasUsedTrial(updated),
     trialEndsAt: null,
+    createdAt: updated.createdAt,
+  });
+});
+
+router.post("/users/me/trial", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId!;
+  const user = await ensureUser(userId);
+
+  if (hasUsedTrial(user)) {
+    res.status(409).json({ error: "Trial already used" });
+    return;
+  }
+
+  const now = new Date();
+  const [updated] = await db.update(users).set({ trialStartedAt: now, updatedAt: now }).where(eq(users.id, userId)).returning();
+  const totalSessions = await db.select({ count: count() }).from(studySessions).where(eq(studySessions.userId, userId));
+  const limit = FREE_DAILY_LIMIT;
+
+  res.json({
+    id: updated.id,
+    email: updated.email,
+    displayName: updated.displayName,
+    avatarUrl: updated.avatarUrl,
+    plan: updated.plan,
+    streak: updated.streak,
+    totalSessions: Number(totalSessions[0]?.count ?? 0),
+    dailyLimit: PREMIUM_DAILY_LIMIT,
+    isOnTrial: true,
+    isTrialUsed: true,
+    trialEndsAt: trialEndsAt(updated).toISOString(),
     createdAt: updated.createdAt,
   });
 });

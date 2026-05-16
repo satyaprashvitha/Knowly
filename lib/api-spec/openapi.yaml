@@ -419,6 +419,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/UserProfile"
 
+  /users/me/trial:
+    post:
+      operationId: startTrial
+      tags: [users]
+      summary: Activate the 7-day free trial (one-time, opt-in)
+      responses:
+        "200":
+          description: Updated user profile with trial activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "409":
+          description: Trial already used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /users/me/daily-usage:
     get:
       operationId: getDailyUsage
@@ -1032,6 +1051,8 @@ components:
           type: integer
         isOnTrial:
           type: boolean
+        isTrialUsed:
+          type: boolean
         trialEndsAt:
           type: ["string", "null"]
           format: date-time
@@ -1046,6 +1067,7 @@ components:
         - totalSessions
         - dailyLimit
         - isOnTrial
+        - isTrialUsed
         - createdAt
 
     UserProfileUpdate:

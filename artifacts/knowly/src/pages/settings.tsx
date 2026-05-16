@@ -1,10 +1,10 @@
-import { useGetMyProfile, getGetMyProfileQueryKey, useUpgradeSubscription, useUpdateMyProfile } from "@workspace/api-client-react";
+import { useGetMyProfile, getGetMyProfileQueryKey, useUpgradeSubscription, useUpdateMyProfile, useStartTrial } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Crown, CheckCircle2, User, Settings2, Sparkles, Clock } from "lucide-react";
+import { Loader2, Crown, CheckCircle2, User, Settings2, Sparkles, Clock, FlaskConical } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -14,6 +14,7 @@ export default function SettingsPage() {
   
   const { data: profile, isLoading } = useGetMyProfile({ query: { queryKey: getGetMyProfileQueryKey() } });
   const upgradeSub = useUpgradeSubscription();
+  const startTrial = useStartTrial();
   const updateProfile = useUpdateMyProfile();
   
   const [displayName, setDisplayName] = useState("");
@@ -29,6 +30,16 @@ export default function SettingsPage() {
       toast({ title: "Upgraded!", description: "Welcome to Premium. Enjoy unlimited questions and voice explanations.", variant: "default" });
     } catch (error) {
       toast({ title: "Error", description: "Failed to upgrade.", variant: "destructive" });
+    }
+  };
+
+  const handleStartTrial = async () => {
+    try {
+      await startTrial.mutateAsync();
+      queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+      toast({ title: "Trial started!", description: "You now have 7 days of unlimited premium access. Enjoy!" });
+    } catch (error) {
+      toast({ title: "Error", description: "Could not start trial.", variant: "destructive" });
     }
   };
 
@@ -171,17 +182,30 @@ export default function SettingsPage() {
             </div>
             
             {profile.plan !== 'premium' && (
-              <div className="w-full md:w-auto bg-gray-50 p-6 rounded-2xl border border-gray-100 text-center shrink-0">
+              <div className="w-full md:w-auto bg-gray-50 p-6 rounded-2xl border border-gray-100 text-center shrink-0 space-y-3 min-w-[200px]">
                 <div className="text-3xl font-extrabold text-gray-900 mb-1">$9.99<span className="text-lg font-normal text-gray-500">/mo</span></div>
-                <p className="text-sm text-gray-500 mb-6">Cancel anytime</p>
-                <Button 
-                  size="lg" 
+                <p className="text-sm text-gray-500 mb-2">Cancel anytime</p>
+                <Button
+                  size="lg"
                   className="w-full rounded-xl shadow-md"
                   onClick={handleUpgrade}
-                  disabled={upgradeSub.isPending}
+                  disabled={upgradeSub.isPending || startTrial.isPending}
                 >
                   {upgradeSub.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : profile.isOnTrial ? "Upgrade & Keep Access" : "Upgrade Now"}
                 </Button>
+                {!profile.isTrialUsed && (
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="w-full rounded-xl border-primary/30 text-primary hover:bg-primary/5"
+                    onClick={handleStartTrial}
+                    disabled={startTrial.isPending || upgradeSub.isPending}
+                  >
+                    {startTrial.isPending
+                      ? <Loader2 className="w-5 h-5 animate-spin" />
+                      : <><FlaskConical className="w-4 h-4 mr-2" />Start 7-Day Free Trial</>}
+                  </Button>
+                )}
               </div>
             )}
           </div>
